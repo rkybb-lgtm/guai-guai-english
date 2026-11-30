@@ -32,6 +32,7 @@ function learningReviewCards(){
   for(const [word,meaning] of entry.words)cards.push({id:entry.key+':word:'+word.toLowerCase(),kind:'word',unit:entry.key,label:word,answer:meaning,source:entry.title});
   for(const {q,answer} of studyFinishQuestions(entry))if(answer&&answer!==q.key)cards.push({id:entry.key+':question:'+q.n,kind:'question',unit:entry.key,label:'第 '+q.n+' 题：'+q.stem,answer:'参考 '+q.key+' · '+(q.options?.[q.key.charCodeAt(0)-65]||'')+'\n'+(q.evidence||'')+'\n'+(q.why||''),source:entry.title});
  }
+ for(const entry of Object.values(state.vocabulary||{}))cards.push({id:'vocabulary:'+entry.word,kind:'word',unit:null,label:entry.word,answer:entry.meaning,source:entry.source});
  return cards;
 }
 function dueLearningCards(now=Date.now()){
@@ -55,9 +56,9 @@ function bindLearningReview(){
    const card=queue[index];if(!card){box.innerHTML='<p>这组复习完成。今天到这里也很好。</p>';return;}
    box.innerHTML=`<span class="pill">${index+1} / ${queue.length} · ${card.kind==='word'?'生词回想':'错题回想'}</span><h3>${escapeHTML(card.label)}</h3><p class="small muted">来自 ${escapeHTML(card.source)}</p><button class="secondary" id="recall-reveal">想好了，看看答案</button><div id="recall-answer"></div>`;
    box.querySelector('#recall-reveal').onclick=e=>{
-    e.currentTarget.hidden=true;box.querySelector('#recall-answer').innerHTML=`<p class="recall-answer">${escapeHTML(card.answer)}</p><div class="actions"><button class="secondary" data-recall="again">没想起来</button><button class="secondary" data-recall="hard">有点模糊</button><button class="primary" data-recall="good">想起来了</button></div><button class="toggle" data-recall-source>回看原题</button>`;
+    e.currentTarget.hidden=true;box.querySelector('#recall-answer').innerHTML=`<p class="recall-answer">${escapeHTML(card.answer)}</p><div class="actions"><button class="secondary" data-recall="again">没想起来</button><button class="secondary" data-recall="hard">有点模糊</button><button class="primary" data-recall="good">想起来了</button></div>${card.unit?'<button class="toggle" data-recall-source>回看原题</button>':''}`;
     box.querySelectorAll('[data-recall]').forEach(b=>b.onclick=()=>{recordLearningRecall(card.id,b.dataset.recall);index++;draw();});
-    box.querySelector('[data-recall-source]').onclick=()=>openStudyEntry(card.unit);
+    const source=box.querySelector('[data-recall-source]');if(source)source.onclick=()=>openStudyEntry(card.unit);
    };
   };draw();
  };

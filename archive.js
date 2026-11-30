@@ -6,10 +6,17 @@ function validateArchive(data){
  if(s.companion){const p=s.companion,l=p.look;if(p.personality!==undefined&&(!Number.isInteger(p.personality)||!petPersonalities[p.personality]))throw Error('性格记录不正确。');if(p.version!==1||!Number.isFinite(p.bornXp)||!Number.isFinite(p.adultAt)||p.bornXp<0||p.adultAt!==p.bornXp+60||!l||!Object.keys(fixedChoices).every(k=>Number.isInteger(l[k])&&l[k]>=0&&l[k]<fixedChoices[k].length))throw Error('宠物记录有误，未改动当前进度。');}
  // Reject prototype-related keys at every level before applying a local file.
  function safe(v,depth=0){if(depth>35)throw Error('存档层级异常。');if(v&&typeof v==='object')for(const k of Object.keys(v)){if(['__proto__','prototype','constructor'].includes(k))throw Error('存档包含不支持的字段。');safe(v[k],depth+1);}}safe(s);
- for(const name of ['studyTouches','learningReview','importedPapers','news2026','dialogue2026','batch2026'])if(s[name]!==undefined&&(!s[name]||typeof s[name]!=='object'||Array.isArray(s[name])))throw Error('学习记录格式不正确。');
+ for(const name of ['micro','vocabulary','studyTouches','learningReview','importedPapers','news2026','dialogue2026','batch2026'])if(s[name]!==undefined&&(!s[name]||typeof s[name]!=='object'||Array.isArray(s[name])))throw Error('学习记录格式不正确。');
  if(s.learningReview)for(const r of Object.values(s.learningReview))if(!r||!Number.isFinite(r.due)||!Number.isInteger(r.level)||r.level<0||r.level>4||!['again','hard','good'].includes(r.rating))throw Error('复习安排格式不正确。');
  const records=[s.news2026,s.dialogue2026,s.batch2026,...Object.values(s.importedPapers||{})].filter(Boolean);
  for(const r of records){for(const field of ['answers','results','notes','drafts','modes','mode','selfChecks'])if(r[field]!==undefined&&(!r[field]||typeof r[field]!=='object'||Array.isArray(r[field])))throw Error('题目记录格式不正确。');for(const field of ['review','rewarded'])if(r[field]!==undefined&&!Array.isArray(r[field]))throw Error('题目记录格式不正确。');}
+ if(s.micro){
+  for(const field of ['daily','results','drafts','choices'])if(!s.micro[field]||typeof s.micro[field]!=='object'||Array.isArray(s.micro[field]))throw Error('碎片任务记录格式不正确。');
+  for(const day of Object.values(s.micro.daily))if(!day||!Array.isArray(day.ids)||day.ids.length>16||!day.ids.every(id=>typeof id==='string'&&/^[a-zA-Z0-9:._-]+$/.test(id))||day.words!==undefined&&(!Array.isArray(day.words)||!day.words.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(x=>typeof x==='string'))))throw Error('每日任务记录格式不正确。');
+  for(const result of Object.values(s.micro.results))if(!result||typeof result!=='object'||result.score!==undefined&&(!Number.isFinite(result.score)||result.score<0||result.score>100)||result.dimensions!==undefined&&(!Array.isArray(result.dimensions)||!result.dimensions.every(d=>Array.isArray(d)&&typeof d[0]==='string'&&typeof d[1]==='boolean'&&Number.isFinite(d[2])&&typeof d[3]==='string')))throw Error('短题反馈记录格式不正确。');
+ }
+
+ if(s.vocabulary)for(const v of Object.values(s.vocabulary))if(!v||typeof v.word!=='string'||typeof v.meaning!=='string'||typeof v.addedAt!=='string')throw Error('生词记录格式不正确。');
  validateAdventure(s.adventure,s.companion);
  return s;
 }
