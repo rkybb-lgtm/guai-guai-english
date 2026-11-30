@@ -1,0 +1,53 @@
+function archivePanel(){return `<section class="panel"><h2>我的存档</h2><p>学习进度会自动保存在当前浏览器。也可以下载存档文件，换设备时再导入。</p><div class="actions"><button class="primary" id="archive-export">导出存档</button><button class="secondary" id="archive-import">导入存档</button><button class="secondary" id="archive-restore">恢复导入前备份</button></div><input id="archive-file" type="file" accept=".json,application/json" hidden><p id="archive-status" role="status"></p><div id="archive-preview"></div><p class="small muted">文件包含学习答案、草稿和宠物成长记录，请自行妥善保管。导入前会自动保留一份当前进度备份。</p></section>`;}
+function validateArchive(data){
+ if(!data||data.app!=='guai-cet4'||data.version!==1)throw Error('这不是支持的怪怪孵化所存档。');
+ const s=data.state;
+ if(!s||!Array.isArray(s.done)||!Array.isArray(s.review)||!s.done.every(x=>typeof x==='string')||!s.review.every(x=>typeof x==='string')||!Number.isFinite(s.xp)||s.xp<0||!Number.isFinite(s.energy)||s.energy<0||typeof s.sound!=='boolean'||!s.drafts||typeof s.drafts!=='object'||Array.isArray(s.drafts))throw Error('存档内容不完整，未改动当前进度。');
+ if(s.companion){const p=s.companion,l=p.look;if(p.personality!==undefined&&(!Number.isInteger(p.personality)||!petPersonalities[p.personality]))throw Error('性格记录不正确。');if(p.version!==1||!Number.isFinite(p.bornXp)||!Number.isFinite(p.adultAt)||p.bornXp<0||p.adultAt!==p.bornXp+60||!l||!Object.keys(fixedChoices).every(k=>Number.isInteger(l[k])&&l[k]>=0&&l[k]<fixedChoices[k].length))throw Error('宠物记录有误，未改动当前进度。');}
+ // Reject prototype-related keys at every level before applying a local file.
+ function safe(v,depth=0){if(depth>35)throw Error('存档层级异常。');if(v&&typeof v==='object')for(const k of Object.keys(v)){if(['__proto__','prototype','constructor'].includes(k))throw Error('存档包含不支持的字段。');safe(v[k],depth+1);}}safe(s);
+ for(const name of ['studyTouches','learningReview','importedPapers','news2026','dialogue2026','batch2026'])if(s[name]!==undefined&&(!s[name]||typeof s[name]!=='object'||Array.isArray(s[name])))throw Error('学习记录格式不正确。');
+ if(s.learningReview)for(const r of Object.values(s.learningReview))if(!r||!Number.isFinite(r.due)||!Number.isInteger(r.level)||r.level<0||r.level>4||!['again','hard','good'].includes(r.rating))throw Error('复习安排格式不正确。');
+ const records=[s.news2026,s.dialogue2026,s.batch2026,...Object.values(s.importedPapers||{})].filter(Boolean);
+ for(const r of records){for(const field of ['answers','results','notes','drafts','modes','mode','selfChecks'])if(r[field]!==undefined&&(!r[field]||typeof r[field]!=='object'||Array.isArray(r[field])))throw Error('题目记录格式不正确。');for(const field of ['review','rewarded'])if(r[field]!==undefined&&!Array.isArray(r[field]))throw Error('题目记录格式不正确。');}
+ validateAdventure(s.adventure,s.companion);
+ return s;
+}
+function bindArchive(){
+ const file=document.querySelector('#archive-file'),status=document.querySelector('#archive-status'),preview=document.querySelector('#archive-preview');
+ document.querySelector('#archive-export').onclick=()=>{
+  const data={app:'guai-cet4',version:1,exportedAt:new Date().toISOString(),state};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='怪怪孵化所存档-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent='已发起存档下载，请确认文件已保存到设备。';
+ };
+ document.querySelector('#archive-import').onclick=()=>file.click();
+ document.querySelector('#archive-restore').onclick=()=>{
+  try{const raw=localStorage.getItem(key+'-before-import');if(!raw){status.textContent='还没有导入前备份。';return;}const candidate=validateArchive({app:'guai-cet4',version:1,state:JSON.parse(raw)});
+   preview.replaceChildren();status.textContent='找到导入前备份：'+candidate.xp+' XP。确认后恢复，当前进度也会交换保留。';
+   const button=document.createElement('button');button.className='primary';button.textContent='确认恢复备份';button.onclick=()=>applyArchiveCandidate(candidate,status);preview.append(button);
+  }catch{status.textContent='备份无法读取，当前进度没有变化。';}
+ };
+ file.onchange=async()=>{
+  preview.replaceChildren();const selected=file.files[0];file.value='';if(!selected)return;
+  try{
+   if(selected.size>10*1024*1024)throw Error('文件过大，请选择本站导出的存档。');
+   const candidate=validateArchive(JSON.parse(await selected.text()));
+   status.textContent=`已读取：${candidate.xp} XP，${candidate.done.length} 个示例任务，${candidate.companion?fixedChoices.creature[candidate.companion.look.creature]+' · '+fixedChoices.form[candidate.companion.look.form]:'尚未孵化'}。导入将覆盖当前学习进度。`;
+   const confirm=document.createElement('button');confirm.className='primary';confirm.textContent='确认覆盖并导入';
+   const cancel=document.createElement('button');cancel.className='secondary';cancel.textContent='取消';
+   cancel.onclick=()=>{preview.replaceChildren();status.textContent='已取消，当前进度没有变化。';};
+   confirm.onclick=()=>applyArchiveCandidate(candidate,status);
+   preview.append(confirm,cancel);
+  }catch(error){status.textContent=error instanceof SyntaxError?'文件不是有效的 JSON 存档，当前进度没有变化。':error.message;}
+ };
+}
+
+function applyArchiveCandidate(candidate,status){
+ const previous=state;
+ try{
+  state=candidate;syncCompanion();
+  localStorage.setItem(key+'-before-import',JSON.stringify(previous));
+  localStorage.setItem(key,JSON.stringify(state));
+ }catch{state=previous;status.textContent='设备存储不可用，未覆盖当前进度。';return;}
+ render();toast('存档已恢复，上一份进度保留在备份中。');
+}
