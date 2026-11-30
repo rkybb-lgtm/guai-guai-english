@@ -1,4 +1,4 @@
-function archivePanel(){return `<section class="panel"><h2>我的存档</h2><p>学习进度会自动保存在当前浏览器。也可以下载存档文件，换设备时再导入。</p><div class="actions"><button class="primary" id="archive-export">导出存档</button><button class="secondary" id="archive-import">导入存档</button><button class="secondary" id="archive-restore">恢复导入前备份</button></div><input id="archive-file" type="file" accept=".json,application/json" hidden><p id="archive-status" role="status"></p><div id="archive-preview"></div><p class="small muted">文件包含学习答案、草稿和宠物成长记录，请自行妥善保管。导入前会自动保留一份当前进度备份。</p></section>`;}
+function archivePanel(){return `<section class="panel"><h2>我的存档</h2><p>学习进度会自动保存在当前浏览器。也可以下载存档文件，换设备时再导入。</p><div class="actions"><button class="primary" id="archive-export">导出存档</button><button class="secondary" id="archive-import">导入存档</button><button class="secondary" id="archive-restore">恢复上次备份</button><button class="toggle" id="archive-reset">从零开始</button></div><input id="archive-file" type="file" accept=".json,application/json" hidden><p id="archive-status" role="status"></p><div id="archive-preview"></div><p class="small muted">文件包含学习答案、草稿和宠物成长记录，请自行妥善保管。导入前会自动保留一份当前进度备份。</p></section>`;}
 function validateArchive(data){
  if(!data||data.app!=='guai-cet4'||data.version!==1)throw Error('这不是支持的怪怪孵化所存档。');
  const s=data.state;
@@ -21,6 +21,13 @@ function bindArchive(){
   const a=document.createElement('a');a.href=url;a.download='怪怪孵化所存档-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent='已发起存档下载，请确认文件已保存到设备。';
  };
  document.querySelector('#archive-import').onclick=()=>file.click();
+ document.querySelector('#archive-reset').onclick=()=>{
+  preview.replaceChildren();status.textContent='重新开始会重置学习、宠物和剧情记录。当前进度先保存在备份中，本机录音和已下载的存档文件保留。';
+  const confirm=document.createElement('button');confirm.className='primary';confirm.id='archive-reset-confirm';confirm.textContent='确认从零开始';
+  confirm.onclick=()=>applyArchiveCandidate({xp:0,energy:0,done:[],review:[],sound:state.sound,drafts:{}},status);
+  const cancel=document.createElement('button');cancel.className='secondary';cancel.textContent='取消';cancel.onclick=()=>{preview.replaceChildren();status.textContent='已取消，当前进度没有变化。';};preview.append(confirm,cancel);
+ };
+
  document.querySelector('#archive-restore').onclick=()=>{
   try{const raw=localStorage.getItem(key+'-before-import');if(!raw){status.textContent='还没有导入前备份。';return;}const candidate=validateArchive({app:'guai-cet4',version:1,state:JSON.parse(raw)});
    preview.replaceChildren();status.textContent='找到导入前备份：'+candidate.xp+' XP。确认后恢复，当前进度也会交换保留。';
