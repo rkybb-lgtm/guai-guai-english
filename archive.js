@@ -12,11 +12,18 @@ function validateArchive(data){
  for(const r of records){for(const field of ['answers','results','notes','drafts','modes','mode','selfChecks'])if(r[field]!==undefined&&(!r[field]||typeof r[field]!=='object'||Array.isArray(r[field])))throw Error('题目记录格式不正确。');for(const field of ['review','rewarded'])if(r[field]!==undefined&&!Array.isArray(r[field]))throw Error('题目记录格式不正确。');}
  if(s.micro){
   for(const field of ['daily','results','drafts','choices'])if(!s.micro[field]||typeof s.micro[field]!=='object'||Array.isArray(s.micro[field]))throw Error('碎片任务记录格式不正确。');
-  for(const day of Object.values(s.micro.daily))if(!day||!Array.isArray(day.ids)||day.ids.length>16||!day.ids.every(id=>typeof id==='string'&&/^[a-zA-Z0-9:._-]+$/.test(id))||day.words!==undefined&&(!Array.isArray(day.words)||!day.words.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(x=>typeof x==='string'))))throw Error('每日任务记录格式不正确。');
+  for(const day of Object.values(s.micro.daily))if(!day||!Array.isArray(day.ids)||day.ids.length>24||!day.ids.every(id=>typeof id==='string'&&/^[a-zA-Z0-9:._-]+$/.test(id))||day.words!==undefined&&(!Array.isArray(day.words)||!day.words.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(x=>typeof x==='string'))))throw Error('每日任务记录格式不正确。');
   for(const result of Object.values(s.micro.results))if(!result||typeof result!=='object'||result.score!==undefined&&(!Number.isFinite(result.score)||result.score<0||result.score>100)||result.dimensions!==undefined&&(!Array.isArray(result.dimensions)||!result.dimensions.every(d=>Array.isArray(d)&&typeof d[0]==='string'&&typeof d[1]==='boolean'&&Number.isFinite(d[2])&&typeof d[3]==='string')))throw Error('短题反馈记录格式不正确。');
  }
 
  if(s.vocabulary)for(const v of Object.values(s.vocabulary))if(!v||typeof v.word!=='string'||typeof v.meaning!=='string'||typeof v.addedAt!=='string')throw Error('生词记录格式不正确。');
+ if(s.town){
+  const t=s.town;if(t.version!==1||typeof t.seed!=='string'||!Number.isInteger(t.active)||t.active<0||t.active>11||!Array.isArray(t.chapters)||t.chapters.length>12||!Array.isArray(t.partners)||t.partners.length>5||!Array.isArray(t.journal)||t.journal.length>12||!t.interactions||typeof t.interactions!=='object')throw Error('小镇记录格式不正确。');
+  for(let i=0;i<t.chapters.length;i++){const c=t.chapters[i];if(c.number!==i||!Array.isArray(c.ids)||c.ids.length!==24||new Set(c.ids).size!==24||!c.ids.every(id=>typeof id==='string'&&/^[a-zA-Z0-9:._-]+$/.test(id))||typeof c.started!=='string'||typeof c.claimed!=='boolean'||c.claimed&&typeof c.claimedDate!=='string')throw Error('主线任务记录格式不正确。');}
+  for(const p of t.partners)if(!p||![p.id,p.name,p.personality,p.baby,p.habit,p.adult,p.detail].every(v=>typeof v==='string')||!/^resident-[0-4]$/.test(p.id))throw Error('小镇伙伴记录格式不正确。');
+  if(new Set(t.partners.map(p=>p.id)).size!==t.partners.length)throw Error('伙伴记录重复。');
+  for(const j of t.journal)if(!Number.isInteger(j.chapter)||j.chapter<0||j.chapter>11||typeof j.date!=='string'||typeof j.title!=='string')throw Error('主线手札格式不正确。');
+ }
  validateAdventure(s.adventure,s.companion);
  return s;
 }

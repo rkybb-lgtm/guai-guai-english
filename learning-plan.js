@@ -33,6 +33,7 @@ function learningReviewCards(){
   for(const {q,answer} of studyFinishQuestions(entry))if(answer&&answer!==q.key)cards.push({id:entry.key+':question:'+q.n,kind:'question',unit:entry.key,label:'第 '+q.n+' 题：'+q.stem,answer:'参考 '+q.key+' · '+(q.options?.[q.key.charCodeAt(0)-65]||'')+'\n'+(q.evidence||'')+'\n'+(q.why||''),source:entry.title});
  }
  for(const entry of Object.values(state.vocabulary||{}))cards.push({id:'vocabulary:'+entry.word,kind:'word',unit:null,label:entry.word,answer:entry.meaning,source:entry.source});
+ if(typeof townTaskPool==='function')for(const [id,result] of Object.entries(state.micro?.results||{})){const task=townTaskPool().find(t=>t.id===id);if(task?.options&&result.correct===false)cards.push({id:'short:'+id,kind:'question',unit:null,label:task.prompt,answer:(task.options.find(o=>o.index===task.correct)?.text||'')+'\n'+(task.why||''),source:task.paper});}
  return cards;
 }
 function dueLearningCards(now=Date.now()){
