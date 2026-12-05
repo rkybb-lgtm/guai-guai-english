@@ -24,6 +24,8 @@ function validateArchive(data){
   if(new Set(t.partners.map(p=>p.id)).size!==t.partners.length)throw Error('伙伴记录重复。');
   for(const j of t.journal)if(!Number.isInteger(j.chapter)||j.chapter<0||j.chapter>11||typeof j.date!=='string'||typeof j.title!=='string')throw Error('主线手札格式不正确。');
  }
+ if(s.aiCache){if(typeof s.aiCache!=='object'||Array.isArray(s.aiCache)||Object.keys(s.aiCache).length>80)throw Error('AI记录格式不正确。');for(const e of Object.values(s.aiCache))if(!e||!['grade','translate','story'].includes(e.kind)||typeof e.signature!=='string'||e.signature.length>20000||typeof e.time!=='string'||!e.result||typeof e.result!=='object'||JSON.stringify(e.result).length>50000)throw Error('AI记录不完整。');}
+ if(s.aiBudget&&(!Number.isFinite(s.aiBudget.accountedCny)||s.aiBudget.accountedCny<0||s.aiBudget.accountedCny>1||typeof s.aiBudget.date!=='string'||s.aiBudget.limitCny!==1))throw Error('AI预算记录格式不正确。');
  validateAdventure(s.adventure,s.companion);
  return s;
 }
